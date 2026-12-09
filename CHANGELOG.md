@@ -4,8 +4,6 @@ This changelog contains the most important changes in this project. Versions fol
 
 ## Next
 
-* **Scaling to about 200M parameters**, with a dense control of the same size, both evaluated zero-shot on **ARC-Easy, PIQA and HellaSwag** with `v2.4.0/zero_shot.py`, against the numbers of v2.4.0.
-
 * The v2.0 hybrid and v2.1 on the same benchmarks; the hybrid needs the classes of v2.0.0.
 
 * The spikes of the trained model counted at every code and at the head, to turn the additions of one token into an energy estimate.
@@ -17,6 +15,30 @@ This changelog contains the most important changes in this project. Versions fol
 * Decay as a shift: values of `γ` rounded to `1 - 2^-n`, so that the decay of the state becomes a shift. A model with this decay needs a new training run.
 
 * Spiking RMSNorm in the model: the reciprocal square root as a product of factors `1 + 2^-k`, each chosen by a K=2 FS neuron, so far tested as a standalone module.
+
+## FS2-SSA-LM-200M v1.0.0: scaling to about 200M parameters (2026-12-09)
+
+The model of v2.3.0 at about 200M parameters, trained next to a dense control of the same size and evaluated as in v2.4.0, in its own repository, [FS2-SSA-LM-200M](https://github.com/LRMTV94/FS2-SSA-LM-200M). The model scales: the gap to the dense control holds with size, and at 200M the spiking model is ahead of the dense control of v2.4.0. The scripts, the results and the published weights of this repository are unchanged.
+
+### Added
+
+* **The spiking model at about 200M parameters and its dense control.** The model of v2.3.0 with width 896, 14 heads of 64 and 16 layers, 202,529,376 parameters, and Softmax + GELU, 200,247,040 parameters, both trained on the same 20,000 steps of 64 sequences of 1024 tokens, the same learning rate, schedule and data. Best validation loss **3.4038** at step 19,750 for the spiking model, perplexity **30.08**, and **3.2028** at step 18,750 for the dense control, perplexity **24.60**: 0.201 nats, against 0.184 in v2.4.0. In perplexity points the gap narrows, 5.48 against 6.40, as the ratio of the perplexities holds, 1.22 against 1.20. At equal steps it is 0.16 nats up to step 8,000 and 0.21 from step 12,000 to the end. Checkpoints on Hugging Face, [Matt-94/FS2-SSA-LM-200M](https://huggingface.co/Matt-94/FS2-SSA-LM-200M), as `v1.0.0/model.pt` and `Dense_Baseline/model.pt`.
+
+* **Zero-shot benchmarks**, with the `zero_shot.py` of v2.4.0 set to the two models. With `acc_norm`, on ARC-Easy, PIQA and HellaSwag: the dense control 44.70, 61.04 and 30.58 (mean 45.44), the spiking model 42.00, 58.49 and 29.06 (43.18). Paired, the dense control is ahead by 2.26 ± 0.82 points on the mean of the three, against 1.38 ± 0.81 in v2.4.0, two gaps that differ inside their interval. At 200M the spiking model is ahead of the dense control of v2.4.0, 43.18 against 42.20.
+
+* **Fluency test**, with the `fluency.py` of v2.3.0 set to the two models: the spiking model loops in 6.0% of its continuations against 15.3%, with a rep-4 lower by 0.066 ± 0.030, and GPT-2 large finds the dense continuations more likely by 0.29 ± 0.09 nats per token; the two hold the topic of the prompt alike.
+
+* `diagnostic.py`: the diagnostic of v2.4.0 for the two runs, each found by the name, the seed and the number of steps it stores, since two runs of this repository carry the same names on 10,000 steps.
+
+### Known limits
+
+* One seed for each of the two runs.
+
+* The two runs draw 1.31B tokens from a training split of 450M, about 2.9 passes, and the dense control fits the repeated tokens more.
+
+* From step 17,250 the gradient norm of the spiking run stays above 1, so the clip at 1.0 is active over its last 2,750 steps; a run resumed with the clip at 2.0 is to be reported apart.
+
+* The recurrent form is not verified on the checkpoint at 200M yet.
 
 ## v2.4.0: dense control on 10,000 steps, zero-shot benchmarks (2026-11-24)
 
