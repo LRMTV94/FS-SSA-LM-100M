@@ -6,14 +6,20 @@
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.22950217.svg)](https://doi.org/10.5281/zenodo.22950217)
 [![Hugging Face](https://img.shields.io/badge/%F0%9F%A4%97%20Model-FS--SSA--LM--100M-yellow)](https://huggingface.co/Matt-94/FS-SSA-LM-100M)
 
-In this architecture the continuous Softmax is discarded entirely: up to v2.4 in favour of a causally masked, decay-weighted row normalisation, since v3.0 in favour of a gated delta rule, a state that each key corrects with the error of the value it reads. Few-spike (FS) neurons code values as signed discrete spikes in **$K=2$ or $K=3$ timesteps**, and since v3.0 in a number of timesteps chosen for each site, from 2 to 4. Since v2.1 they feed every matrix product of the blocks: the four projections (QKV, the output projection, the two MLP layers) and the two products of the attention. Since v2.3 they feed the output head as well, so every dense floating-point multiply-accumulate (MAC) of the model becomes a sparse synaptic addition (AC). The multiplications left in floating point are elementwise, under 1% of the operations of the matrix products.
+In this architecture the continuous Softmax is discarded entirely: up to v2.4 in favour of a causally masked, decay-weighted row normalisation, since v3.0 in favour of a gated delta rule, a state that each key corrects with the error of the value it reads.
+
+Few-spike (FS) neurons code values as signed discrete spikes in **$K=2$ or $K=3$ timesteps**, and since v3.0 in a number of timesteps chosen for each site, from 2 to 4. Since v2.1 they feed every matrix product of the blocks: the four projections (QKV, the output projection, the two MLP layers) and the two products of the attention.
+
+Since v2.3 they feed the output head as well, so every dense floating-point multiply-accumulate (MAC) of the model becomes a sparse synaptic addition (AC). The multiplications left in floating point are elementwise, under 1% of the operations of the matrix products.
 
 The square in the name stands for the two FS of the design: **few-spike** coding and **softmax-free** attention. In file names and code it is written `FS2-SSA`.
 
 This repository is the natural evolution of [FS-SSA](https://github.com/LRMTV94/FS_Softmax_Free_Attention), scaling softmax-free spiking self-attention from synthetic classifiers and toy benchmarks to open-domain autoregressive pretraining.
 
 > [!IMPORTANT]
-> **v3.0.0 is a first attempt.** A gated delta rule and a number of timesteps chosen for each site bring the gap to the dense control from 0.19 to 0.12 nats at equal steps, and from about one point to about half a point of accuracy, on one seed and with the ablations that would attribute the gain still to run. The scaling of v2.3 to about 200M parameters is in its own repository, [FS2-SSA-LM-200M](https://github.com/LRMTV94/FS2-SSA-LM-200M). Details under [v3.0.0](#v300-gated-delta-rule-and-k-per-site-first-attempt).
+> **v3.0.0 is a first attempt.** A gated delta rule and a number of timesteps chosen for each site bring the gap to the dense control from 0.19 to 0.12 nats at equal steps, and from about one point to about half a point of accuracy, on one seed and with the ablations that would attribute the gain still to run. Details under [v3.0.0](#v300-gated-delta-rule-and-k-per-site-first-attempt).
+>
+> The scaling of v2.3 to about 200M parameters is in its own repository, [FS2-SSA-LM-200M](https://github.com/LRMTV94/FS2-SSA-LM-200M).
 
 ---
 
@@ -58,19 +64,25 @@ This repository is the natural evolution of [FS-SSA](https://github.com/LRMTV94/
 
 </div>
 
-1. **v3.0, a first attempt: the gated delta rule takes back about 0.07 nats.** The state of the attention is written with a gated delta rule, and every code has its own number of timesteps, 4 on $q$, $k$, $v$ and the head and 3 elsewhere. At equal steps v3.0 is behind the dense control by 0.145, 0.104 and 0.116 nats over steps 1,500 to 3,000, 4,000 to 6,000 and 8,000 to 10,000, where v2.3 is behind by 0.204, 0.175 and 0.189. On ARC-Easy, PIQA and HellaSwag its mean `acc_norm` is 41.64, against 42.20 for the dense control and 40.83 for v2.3, and the lead of the dense control, 0.56 ± 0.77 points, is no longer resolved. One seed and four changes at once: details and limits under [v3.0.0](#v300-gated-delta-rule-and-k-per-site-first-attempt).
+1. **v3.0, a first attempt: the gated delta rule takes back about 0.07 nats.** The state of the attention is written with a gated delta rule, and every code has its own number of timesteps, 4 on $q$, $k$, $v$ and the head and 3 elsewhere. At equal steps v3.0 is behind the dense control by 0.145, 0.104 and 0.116 nats over steps 1,500 to 3,000, 4,000 to 6,000 and 8,000 to 10,000, where v2.3 is behind by 0.204, 0.175 and 0.189.
+
+   On ARC-Easy, PIQA and HellaSwag its mean `acc_norm` is 41.64, against 42.20 for the dense control and 40.83 for v2.3, and the lead of the dense control, 0.56 ± 0.77 points, is no longer resolved. One seed and four changes at once: details and limits under [v3.0.0](#v300-gated-delta-rule-and-k-per-site-first-attempt).
 
 2. **At equal training the spikes cost 0.16 to 0.18 nats.** The dense control of v2.4.0 is trained on the recipe of v2.2 and v2.3: the same 10,000 steps, learning rate and data. It reaches **31.67** (3.4554, at step 9,500), and v2.2 is 0.159 nats behind it, v2.3 0.184. The tables up to v2.3 measured the gap against the control of v1, trained on a schedule of 7,500 steps, and found 0.075 and 0.100: at equal training the cost of the spikes is about twice that.
 
 3. **The cost holds through training.** At equal steps v2.2 is behind the dense control by 0.183, 0.156 and 0.165 nats over steps 1,500 to 3,000, 4,000 to 6,000 and 8,000 to 10,000, and v2.3 by 0.204, 0.175 and 0.189 nats. Details under [A dense control on the same 10,000 steps](#a-dense-control-on-the-same-10000-steps).
 
-4. **On the benchmarks the order of the loss holds, by about one point.** Zero-shot, with the accuracy normalised by the length of the answer, the dense control is ahead of v2.2, and v2.2 of v2.3, on ARC-Easy, PIQA and HellaSwag: **42.20**, **41.53** and **40.83** on the mean of the three. Paired question by question, the gap between the dense control and v2.3 is resolved on the mean, $+1.38 \pm 0.81$ points, and the log-likelihood margins of the answers put the dense control ahead of both on ARC-Easy and HellaSwag. Details under [Zero-shot benchmarks](#zero-shot-benchmarks).
+4. **On the benchmarks the order of the loss holds, by about one point.** Zero-shot, with the accuracy normalised by the length of the answer, the dense control is ahead of v2.2, and v2.2 of v2.3, on ARC-Easy, PIQA and HellaSwag: **42.20**, **41.53** and **40.83** on the mean of the three.
+
+   Paired question by question, the gap between the dense control and v2.3 is resolved on the mean, $+1.38 \pm 0.81$ points, and the log-likelihood margins of the answers put the dense control ahead of both on ARC-Easy and HellaSwag. Details under [Zero-shot benchmarks](#zero-shot-benchmarks).
 
 5. **Spikes on the projection inputs, and what v2.1 recovers.** Coding the inputs of QKV, of the output projection and of the first MLP layer into spikes costs 0.131 nats with the fixed ladder of the hybrid. A decay computed from the spikes and a third timestep recover 74% of that cost: v2.1 at $K=3$ reaches 38.75. Details in [docs/v2.1.md](docs/v2.1.md).
 
 6. **A surrogate sized to each threshold reaches the hybrid.** v2.2 trains the model of v2.1 from the same initial weights, on the same batches, with a surrogate gradient whose half-width is proportional to the threshold of each neuron and narrows from $1.5\,s$ to $1.0\,s$ with the learning rate. It reaches 37.13, level with the hybrid; the hybrid was trained with the old surrogate, so this does not show that spiking the inputs comes for free. Details in [docs/v2.2.md](docs/v2.2.md).
 
-7. **The spiking head costs 0.025 nats, at every step and on three seeds.** v2.3 codes the input of the output head into spikes, so the last dense layer, 28.95 million MACs per token, becomes additions. Trained from the weights and batches of v2.2, it reaches 38.07, 0.0250 nats behind, with an offset of about 0.02 nats from step 1,000 to the end; seeds 0 and 2, stopped at step 2,500, stay behind v2.2 at every evaluation after the first. Details under [The spiking output head](#the-spiking-output-head) and in [docs/v2.3.md](docs/v2.3.md).
+7. **The spiking head costs 0.025 nats, at every step and on three seeds.** v2.3 codes the input of the output head into spikes, so the last dense layer, 28.95 million MACs per token, becomes additions.
+
+   Trained from the weights and batches of v2.2, it reaches 38.07, 0.0250 nats behind, with an offset of about 0.02 nats from step 1,000 to the end; seeds 0 and 2, stopped at step 2,500, stay behind v2.2 at every evaluation after the first. Details under [The spiking output head](#the-spiking-output-head) and in [docs/v2.3.md](docs/v2.3.md).
 
 8. **Exact recurrence, and fluency unchanged.** On the published checkpoints of v2.1 and v2.3 the parallel and the recurrent forms give identical logits in float64. The paired fluency tests, 30 prompts with 5 continuations each scored with GPT-2 large, find no difference between v2.2 and v2.1, and none between v2.3 and v2.2 that holds from one run to the next.
 
@@ -119,7 +131,9 @@ The delta rule is that of DeltaNet (Schlag et al., 2021), with the gate of Gated
   <img src="v3.0.0/figures/difference.png" alt="Validation loss of v2.3 and of the two runs of v3.0 minus the dense control at equal steps, one point per evaluation, above the learning rate of the runs" width="90%">
 </p>
 
-v3.0 is ahead of v2.3 by 0.060, 0.071 and 0.073 nats over the three windows, with a standard error of about 0.008 each, and over the second half its difference from the dense control has no trend, +0.003 ± 0.007 nats per 1,000 steps. Its best, 3.5444 at step 9,500 (perplexity 34.62), is 0.089 nats from the dense control, but it lies 0.03 to 0.04 nats below the evaluations on either side. The evaluations of v3.0 average 320 sequences (`EVAL_ITERS` 80 with micro-batches of 4), against 640 for the other runs, and one evaluation scatters by about 0.020 nats, against 0.010. The steadier measure is the last window: the gap goes from 0.19 to 0.12 nats, about 38% of it recovered.
+v3.0 is ahead of v2.3 by 0.060, 0.071 and 0.073 nats over the three windows, with a standard error of about 0.008 each, and over the second half its difference from the dense control has no trend, +0.003 ± 0.007 nats per 1,000 steps.
+
+Its best, 3.5444 at step 9,500 (perplexity 34.62), is 0.089 nats from the dense control, but it lies 0.03 to 0.04 nats below the evaluations on either side. The evaluations of v3.0 average 320 sequences (`EVAL_ITERS` 80 with micro-batches of 4), against 640 for the other runs, and one evaluation scatters by about 0.020 nats, against 0.010. The steadier measure is the last window: the gap goes from 0.19 to 0.12 nats, about 38% of it recovered.
 
 ### K per site
 
@@ -164,11 +178,15 @@ In the delta rule $v$ enters no product, only the error $v_t - \hat v_t$: its fo
 
 </div>
 
-The lead of the dense control on the mean of `acc_norm` falls from 1.38 to 0.56 points and is no longer resolved, and on HellaSwag its margin halves, from 1.00 to 0.50 nats per question, in the proportion of the validation loss. v3.0 is ahead of v2.3 on the mean, 0.81 ± 0.79 points, and level with v2.2, 0.11 ± 0.78. With `acc` it is within 0.24 points of the dense control on the mean, 43.21 against 43.45. Every question, the accuracies and the printed report are in `v3.0.0/results/zero_shot`.
+The lead of the dense control on the mean of `acc_norm` falls from 1.38 to 0.56 points and is no longer resolved, and on HellaSwag its margin halves, from 1.00 to 0.50 nats per question, in the proportion of the validation loss.
+
+v3.0 is ahead of v2.3 on the mean, 0.81 ± 0.79 points, and level with v2.2, 0.11 ± 0.78. With `acc` it is within 0.24 points of the dense control on the mean, 43.21 against 43.45. Every question, the accuracies and the printed report are in `v3.0.0/results/zero_shot`.
 
 ### Probes
 
-In single completions v3.0 behaves as v2.2 and v2.3: it leaves the topic on photosynthesis and on prime numbers, stays on it on the ocean floor, loops in greedy decoding and fails induction and arithmetic; in code it keeps the format, `return 1` and `for v in values:` repeated, where v2.3 drifts into prose. Its margins agree on both minimal pairs, as those of v2.3, with a plural bias of 1.77 nats on the teacher pair against 0.78. In the binding prompt it prefers `volcanoes` in all four orderings, by 1.71 nats, and follows neither the name asked nor the position of the object. In float32 three of its ten margins move from the float64 ones, up to 0.30 nats, as two of those of v2.3 did. The outputs are in `v3.0.0/results/generate`.
+In single completions v3.0 behaves as v2.2 and v2.3: it leaves the topic on photosynthesis and on prime numbers, stays on it on the ocean floor, loops in greedy decoding and fails induction and arithmetic; in code it keeps the format, `return 1` and `for v in values:` repeated, where v2.3 drifts into prose.
+
+Its margins agree on both minimal pairs, as those of v2.3, with a plural bias of 1.77 nats on the teacher pair against 0.78. In the binding prompt it prefers `volcanoes` in all four orderings, by 1.71 nats, and follows neither the name asked nor the position of the object. In float32 three of its ten margins move from the float64 ones, up to 0.30 nats, as two of those of v2.3 did. The outputs are in `v3.0.0/results/generate`.
 
 ### Limits of this release
 
@@ -186,7 +204,9 @@ In single completions v3.0 behaves as v2.2 and v2.3: it leaves the topic on phot
 
 ## A dense control on the same 10,000 steps
 
-Up to v2.3 every table measured the gap to the dense control of v1: Softmax + GELU, the same 16 layers, width, heads and context, trained on a schedule of 7,500 steps, 491M tokens against the 655M of the spiking runs. The control of v2.4.0 is trained by `v2.4.0/model.py`, the `model.py` of v2.3.0 with this run as the one entry of `CONFIGS`: the same 10,000 steps of 64 sequences of 1024 tokens, the same learning rate and schedule, the same data. Its batches are not those of v2.2 and v2.3, since the dense model consumes the random state of the initialisation differently; at these gaps the order of the batches counts little, as the three seeds of v2.3 differ by 0.011 nats.
+Up to v2.3 every table measured the gap to the dense control of v1: Softmax + GELU, the same 16 layers, width, heads and context, trained on a schedule of 7,500 steps, 491M tokens against the 655M of the spiking runs.
+
+The control of v2.4.0 is trained by `v2.4.0/model.py`, the `model.py` of v2.3.0 with this run as the one entry of `CONFIGS`: the same 10,000 steps of 64 sequences of 1024 tokens, the same learning rate and schedule, the same data. Its batches are not those of v2.2 and v2.3, since the dense model consumes the random state of the initialisation differently; at these gaps the order of the batches counts little, as the three seeds of v2.3 differ by 0.011 nats.
 
 <div align="center">
 
@@ -209,13 +229,17 @@ Up to v2.3 every table measured the gap to the dense control of v1: Softmax + GE
 
 The dense control has its best at step 9,500, 3.4554, and ends at 3.4705: from one evaluation to the next its validation estimate moves by up to 0.015 nats. Its checkpoint on Hugging Face, `Dense_Baseline/model.pt`, is the one of step 9,500, as for every run the checkpoint of its best evaluation.
 
-The control of v1 was not saturated. [docs/v1.md](docs/v1.md) stopped it at step 7,500 because its validation loss had flattened, and read the flattening as saturation; its history records a schedule of 7,500 steps, so its learning rate had reached the minimum there. On the 10,000-step schedule the same model is at 3.5459 at step 7,500, with its learning rate still decaying, and goes on to 3.4554 at step 9,500. The gaps of v1, +0.0829 nats for the hybrid, were measured against a control with a quarter fewer tokens; against the new control the hybrid is 0.1674 nats behind.
+The control of v1 was not saturated. [docs/v1.md](docs/v1.md) stopped it at step 7,500 because its validation loss had flattened, and read the flattening as saturation; its history records a schedule of 7,500 steps, so its learning rate had reached the minimum there.
+
+On the 10,000-step schedule the same model is at 3.5459 at step 7,500, with its learning rate still decaying, and goes on to 3.4554 at step 9,500. The gaps of v1, +0.0829 nats for the hybrid, were measured against a control with a quarter fewer tokens; against the new control the hybrid is 0.1674 nats behind.
 
 ---
 
 ## Zero-shot benchmarks
 
-`v2.4.0/zero_shot.py` evaluates the dense control, v2.2 and v2.3 through the LM Evaluation Harness of EleutherAI (lm-eval), zero shot: ARC-Easy on its test split of 2,376 questions, PIQA and HellaSwag on their validation splits of 1,838 and 10,042 questions. Every choice is scored by its log-likelihood after the question, one sequence per forward pass, about 53,000 requests per model. `acc` takes the choice with the highest log-likelihood; `acc_norm` divides it by the length of the choice in characters first, so that a long answer is not penalised for its length, and is the accuracy usually reported for HellaSwag.
+`v2.4.0/zero_shot.py` evaluates the dense control, v2.2 and v2.3 through the LM Evaluation Harness of EleutherAI (lm-eval), zero shot: ARC-Easy on its test split of 2,376 questions, PIQA and HellaSwag on their validation splits of 1,838 and 10,042 questions.
+
+Every choice is scored by its log-likelihood after the question, one sequence per forward pass, about 53,000 requests per model. `acc` takes the choice with the highest log-likelihood; `acc_norm` divides it by the length of the choice in characters first, so that a long answer is not penalised for its length, and is the accuracy usually reported for HellaSwag.
 
 <div align="center">
 
@@ -252,7 +276,9 @@ The 95% intervals of a single accuracy are about $\pm 2.0$ points on ARC-Easy, $
 
 </div>
 
-With `acc_norm` the order of the validation loss holds on every task: the dense control first, then v2.2, then v2.3, about one point apart. With `acc` it **holds** on **ARC-Easy**, while on **PIQA** and **HellaSwag** the three models are **within 0.6 points**. Paired question by question, the gap between the dense control and v2.3 is resolved on ARC-Easy, on HellaSwag and on the mean of the three; the other gaps stay inside their intervals, the one between v2.2 and v2.3 included. 
+With `acc_norm` the order of the validation loss holds on every task: the dense control first, then v2.2, then v2.3, about one point apart. With `acc` it **holds** on **ARC-Easy**, while on **PIQA** and **HellaSwag** the three models are **within 0.6 points**.
+
+Paired question by question, the gap between the dense control and v2.3 is resolved on ARC-Easy, on HellaSwag and on the mean of the three; the other gaps stay inside their intervals, the one between v2.2 and v2.3 included. 
 
 The margin of a question, the log-likelihood of the right answer minus that of the best wrong one, moves on every question, where an accuracy moves only when a margin changes sign: on ARC-Easy and HellaSwag it puts the dense control ahead of both spiking models, by about one nat per question on HellaSwag, whose answers are whole sentences. PIQA separates none of the three. All three are close to chance on HellaSwag, 27 to 28% against 25%.
 
@@ -280,7 +306,9 @@ In v2.2 the final RMSNorm reached the output head as floats, and the head, $W_{h
   <img src="v2.3.0/figures/difference.png" alt="Perplexity of v2.3 minus v2.2 at equal steps, one point per evaluation, above the surrogate half-width both runs were trained with" width="90%">
 </p>
 
-The cost is an offset of about 0.02 nats from the first thousand steps to the end of training: 0.022, 0.019 and 0.024 nats over steps 1,500 to 3,000, 4,000 to 6,000 and 8,000 to 10,000, and from step 7,500 to their best the two runs gain about the same, 0.048 and 0.050 nats. On the published checkpoint the recurrent form gives the logits of the parallel one in float64 and the same validation loss in float32, 3.66596 against 3.66604; seeds 0 and 2 stay behind v2.2 at every evaluation after the first, 0.017 to 0.039 nats over steps 1,500 to 2,500; and two runs of the paired fluency test find no difference that holds from one run to the next. The tables of these checks are in [docs/v2.3.md](docs/v2.3.md).
+The cost is an offset of about 0.02 nats from the first thousand steps to the end of training: 0.022, 0.019 and 0.024 nats over steps 1,500 to 3,000, 4,000 to 6,000 and 8,000 to 10,000, and from step 7,500 to their best the two runs gain about the same, 0.048 and 0.050 nats.
+
+On the published checkpoint the recurrent form gives the logits of the parallel one in float64 and the same validation loss in float32, 3.66596 against 3.66604; seeds 0 and 2 stay behind v2.2 at every evaluation after the first, 0.017 to 0.039 nats over steps 1,500 to 2,500; and two runs of the paired fluency test find no difference that holds from one run to the next. The tables of these checks are in [docs/v2.3.md](docs/v2.3.md).
 
 ---
 
@@ -294,7 +322,9 @@ The cost is an offset of about 0.02 nats from the first thousand steps to the en
 
 **Causal row normalisation (up to v2.4).** Without a Softmax the attention rows do not sum to 1, so each row is divided by the accumulated weight of the keys it attends to: the row sum of the decay matrix, which in v2.1 changes with the tokens.
 
-**Gated delta rule (v3.0).** The state of each head decays by $\gamma_t$, then the key $k_t$ reads the value the state holds for it, $\hat v_t = k_t^\top \gamma_t S_{t-1}$, and writes the error $v_t - \hat v_t$ at the rate $\eta_t = \beta_t / \lVert k_t \rVert^2$, with $\beta_t$ read from the spikes of the input of $W_{qkv}$. A key corrects what the state holds for it instead of only adding to it, so no normaliser is needed. Training runs in chunks of 64 tokens in the WY representation, which `v3.0.0/model.py` checks against the recurrence in float64.
+**Gated delta rule (v3.0).** The state of each head decays by $\gamma_t$, then the key $k_t$ reads the value the state holds for it, $\hat v_t = k_t^\top \gamma_t S_{t-1}$, and writes the error $v_t - \hat v_t$ at the rate $\eta_t = \beta_t / \lVert k_t \rVert^2$, with $\beta_t$ read from the spikes of the input of $W_{qkv}$. A key corrects what the state holds for it instead of only adding to it, so no normaliser is needed.
+
+Training runs in chunks of 64 tokens in the WY representation, which `v3.0.0/model.py` checks against the recurrence in float64.
 
 **Timesteps per site (v3.0).** Every code has its own $K$: 4 on $q$, $k$ and $v$ and at the head, 3 at the other reads and at the MLP activation, or 2 there in the variant of v3.0.
 
@@ -311,13 +341,17 @@ The cost is an offset of about 0.02 nats from the first thousand steps to the en
 
 **Channel gains.** A learnable gain $\alpha_c$ per channel on every signed pair, initialised uniformly in $(0.1, 1)$, restores heterogeneity between channels: **$-4.64$ perplexity** in v1 ($50.50 \to 45.86$).
 
-**Where spikes replace multiplications.** Every matrix product has a spike operand: the four projections of each block, the gate and, since v2.3, the output head (real weights with spikes), $q k^\top$ (spikes with spikes) and the attention weights with $v$ (reals with spikes). Floating point remains in the residual additions, the RMSNorms, the channel gains, the decay and the normalisation of the state ($\gamma_t S$, $1/Z_t$) and the softplus and exponential of the gate (9 per token and block), counted in [Spikes and floating point, per token](#spikes-and-floating-point-per-token). In v3.0 the normaliser is gone, and the rate of the write adds $\lVert k_t \rVert^2$ and $\eta_t$ times the error.
+**Where spikes replace multiplications.** Every matrix product has a spike operand: the four projections of each block, the gate and, since v2.3, the output head (real weights with spikes), $q k^\top$ (spikes with spikes) and the attention weights with $v$ (reals with spikes).
+
+Floating point remains in the residual additions, the RMSNorms, the channel gains, the decay and the normalisation of the state ($\gamma_t S$, $1/Z_t$) and the softplus and exponential of the gate (9 per token and block), counted in [Spikes and floating point, per token](#spikes-and-floating-point-per-token). In v3.0 the normaliser is gone, and the rate of the write adds $\lVert k_t \rVert^2$ and $\eta_t$ times the error.
 
 ---
 
 ## Spikes and floating point, per token
 
-Spikes do not remove floating point: the weights stay real numbers. They remove multiplications. When the input of a matrix product is a spike, the product of a weight and its input becomes the addition of the weight, a synaptic addition (AC) instead of a multiply-accumulate (MAC). The tables count the operations of one generated token in the recurrent form ($d = 576$, 16 blocks, 9 heads of 64, $K = 3$), each matrix product as a dense model computes it, one operation per weight and input.
+Spikes do not remove floating point: the weights stay real numbers. They remove multiplications. When the input of a matrix product is a spike, the product of a weight and its input becomes the addition of the weight, a synaptic addition (AC) instead of a multiply-accumulate (MAC).
+
+The tables count the operations of one generated token in the recurrent form ($d = 576$, 16 blocks, 9 heads of 64, $K = 3$), each matrix product as a dense model computes it, one operation per weight and input.
 
 <div align="center">
 
@@ -330,7 +364,11 @@ Spikes do not remove floating point: the weights stay real numbers. They remove 
 
 </div>
 
-The matrix products are the four projections of each block (63,700,992), the decay gates (82,944), the two products of the attention state, $k_t^\top v_t$ and $q_t S_t$ (1,179,648), and the output head (28,948,032). In v2.3 every one of them has a spike operand. In v3.0 the delta rule adds a third product of the state per head, $k_t^\top S$ (589,824 per token), and the gate of the write reads the same spikes as the decay gate (82,944); the normaliser $Z_t$ is gone, and the rate of the write costs two multiplications per element of the key, $\lVert k_t \rVert^2$ and $\eta_t$ times the error (18,432). What floating point keeps in v2.3:
+The matrix products are the four projections of each block (63,700,992), the decay gates (82,944), the two products of the attention state, $k_t^\top v_t$ and $q_t S_t$ (1,179,648), and the output head (28,948,032). In v2.3 every one of them has a spike operand.
+
+In v3.0 the delta rule adds a third product of the state per head, $k_t^\top S$ (589,824 per token), and the gate of the write reads the same spikes as the decay gate (82,944); the normaliser $Z_t$ is gone, and the rate of the write costs two multiplications per element of the key, $\lVert k_t \rVert^2$ and $\eta_t$ times the error (18,432).
+
+What floating point keeps in v2.3:
 
 <div align="center">
 
@@ -349,7 +387,9 @@ The matrix products are the four projections of each block (63,700,992), the dec
 
 Almost three quarters of the multiplications left are the decay of the state, which the decay as a shift of the [roadmap](#roadmap) would turn into shifts and subtractions; a fifth are the RMSNorms, the target of the spiking RMSNorm. Without the gains and the norm weights, which are constants, the multiplications are 0.76% of the operations of the matrix products.
 
-The additions are counted as the operations they replace. The additions actually performed are that count times the spikes of each input: on a unit Gaussian input a signed code at $K=3$ fires 1.51 spikes per value and the MLP neuron 0.61 ([Three timesteps, K = 3](docs/v2.1.md#three-timesteps-k--3)), which would make about 121 million additions where a dense model computes 92.7 million multiply-accumulates in the projections, the gates and the head. An addition costs less than a multiply-accumulate, so the saving depends on that ratio and on the spikes of the trained model, which are not counted yet.
+The additions are counted as the operations they replace. The additions actually performed are that count times the spikes of each input: on a unit Gaussian input a signed code at $K=3$ fires 1.51 spikes per value and the MLP neuron 0.61 ([Three timesteps, K = 3](docs/v2.1.md#three-timesteps-k--3)), which would make about 121 million additions where a dense model computes 92.7 million multiply-accumulates in the projections, the gates and the head.
+
+An addition costs less than a multiply-accumulate, so the saving depends on that ratio and on the spikes of the trained model, which are not counted yet.
 
 ---
 
@@ -404,15 +444,19 @@ The v1 ablation (sign, static decay, channel gains, per-head ladder), the conver
 
 </div>
 
-Outputs of `v2.3.0/generate.py` on the v2.3 checkpoint, seed 1234, one completion per prompt: the prose set is sampled at temperature 0.8 with top-k 200, every other set is greedy. The v3.0 column judges the outputs of `v3.0.0/generate.py`, in `v3.0.0/results/generate`. The v2.2 column repeats the verdicts of [docs/v2.2.md](docs/v2.2.md), the v2.1 column those of [docs/v2.1.md](docs/v2.1.md), the v1 column the table of [docs/v1.md](docs/v1.md). Single completions are probes, not a benchmark: the [zero-shot benchmarks](#zero-shot-benchmarks) and the fluency test measure what one completion cannot. The log-prob margins of the agreement and binding probes, for the hybrid, v2.1, v2.2 and v2.3, are in [docs/v2.3.md](docs/v2.3.md#log-prob-margins-for-the-probes): none of the four models binds the object to the name asked.
+Outputs of `v2.3.0/generate.py` on the v2.3 checkpoint, seed 1234, one completion per prompt: the prose set is sampled at temperature 0.8 with top-k 200, every other set is greedy. The v3.0 column judges the outputs of `v3.0.0/generate.py`, in `v3.0.0/results/generate`. The v2.2 column repeats the verdicts of [docs/v2.2.md](docs/v2.2.md), the v2.1 column those of [docs/v2.1.md](docs/v2.1.md), the v1 column the table of [docs/v1.md](docs/v1.md).
+
+Single completions are probes, not a benchmark: the [zero-shot benchmarks](#zero-shot-benchmarks) and the fluency test measure what one completion cannot. The log-prob margins of the agreement and binding probes, for the hybrid, v2.1, v2.2 and v2.3, are in [docs/v2.3.md](docs/v2.3.md#log-prob-margins-for-the-probes): none of the four models binds the object to the name asked.
 
 ---
 
 ## Quick start
 
-Training needs a GPU. `v2.4.0/model.py` and `v2.3.0/model.py` are single-file Colab scripts: they stream and tokenise FineWeb-Edu, then train the runs listed in `CONFIGS`, saving checkpoints and histories to Drive. A run whose history is complete is skipped. In every version folder `generate.py` and `recurrent_check.py` are self-contained: they carry the classes of the trained model.
+Training needs a GPU. `v3.0.0/model.py`, `v2.4.0/model.py` and `v2.3.0/model.py` are single-file Colab scripts: they stream and tokenise FineWeb-Edu, then train the runs listed in `CONFIGS`, saving checkpoints and histories to Drive. A run whose history is complete is skipped. In every version folder `generate.py` and `recurrent_check.py` are self-contained: they carry the classes of the trained model.
 
-The scripts of v2.3.0 and v2.4.0 read every model from Hugging Face, and `fluency.py` and `recurrent_check.py` rebuild the validation split from the FineWeb-Edu stream: they need nothing but themselves and the published weights. `zero_shot.py` also needs lm-eval; it runs about 160,000 requests for the three models, three quarters of them HellaSwag, several hours on one GPU, and writes its files after every task of every model, so that it starts again from the first one missing.
+The scripts of v2.3.0 and v2.4.0 read every model from Hugging Face, and `fluency.py` and `recurrent_check.py` rebuild the validation split from the FineWeb-Edu stream: they need nothing but themselves and the published weights.
+
+`zero_shot.py` also needs lm-eval; it runs about 160,000 requests for the three models, three quarters of them HellaSwag, several hours on one GPU, and writes its files after every task of every model, so that it starts again from the first one missing.
 
 ```bash
 python -m venv .venv && source .venv/bin/activate
@@ -452,7 +496,11 @@ out = model.generate_recurrent(idx, 200, temperature=0.8, top_k=200)
 print(decode(out[0].tolist()))
 ```
 
-The last argument of `FSGPT` chooses the decay: `True` for the data-dependent one, `False` for the fixed ladder. In `v2.3.0/model.py` the SSA model always carries the spiking head; the evaluation scripts of v2.3.0 and v2.4.0 take it out for a checkpoint that does not have it. The dense control loads into the same classes as `FSGPT("softmax", "gelu", 2, False, False, QK_SCALE, MLP_SCALE, BLOCK, False, None, False)`. On [Hugging Face](https://huggingface.co/Matt-94/FS-SSA-LM-100M) the file `model.pt` (about 1.8 GB) is the v2.0 hybrid at perplexity 37.14, `v2.1.0/model.pt` is the $K=3$ checkpoint the v2.1.0 scripts read (`HF_FILE`), `v2.2.0/model.pt` is the checkpoint of v2.2, `v2.3.0/model.pt` the checkpoint of v2.3 and `Dense_Baseline/model.pt` the dense control of v2.4.0, the last three read by `v2.4.0/zero_shot.py`, and `v3.0.0/model.pt` is the checkpoint of v3.0, read with them by `v3.0.0/zero_shot.py`. v3.0 loads into the classes of `v3.0.0/model.py` as `FSGPT("ssa", "fs", K_BALANCED, True, True, QK_SCALE, MLP_SCALE, BLOCK, True, gamma_ladder(N_HEADS, W_MIN, W_MAX), True)`.
+The last argument of `FSGPT` chooses the decay: `True` for the data-dependent one, `False` for the fixed ladder. In `v2.3.0/model.py` the SSA model always carries the spiking head; the evaluation scripts of v2.3.0 and v2.4.0 take it out for a checkpoint that does not have it.
+
+The dense control loads into the same classes as `FSGPT("softmax", "gelu", 2, False, False, QK_SCALE, MLP_SCALE, BLOCK, False, None, False)`. v3.0 loads into the classes of `v3.0.0/model.py` as `FSGPT("ssa", "fs", K_BALANCED, True, True, QK_SCALE, MLP_SCALE, BLOCK, True, gamma_ladder(N_HEADS, W_MIN, W_MAX), True)`.
+
+On [Hugging Face](https://huggingface.co/Matt-94/FS-SSA-LM-100M) the file `model.pt` (about 1.8 GB) is the v2.0 hybrid at perplexity 37.14, `v2.1.0/model.pt` is the $K=3$ checkpoint the v2.1.0 scripts read (`HF_FILE`), `v2.2.0/model.pt` is the checkpoint of v2.2, `v2.3.0/model.pt` the checkpoint of v2.3 and `Dense_Baseline/model.pt` the dense control of v2.4.0, the last three read by `v2.4.0/zero_shot.py`, and `v3.0.0/model.pt` is the checkpoint of v3.0, read with them by `v3.0.0/zero_shot.py`.
 
 ---
 
@@ -581,6 +629,7 @@ Checkpoints are not in the repository: the pretrained weights are on [Hugging Fa
 * Gu & Dao, *Mamba: Linear-Time Sequence Modeling with Selective State Spaces*, 2023. Decay computed from the input.
 
 * Dao & Gu, *Transformers are SSMs: Generalized Models and Efficient Algorithms Through Structured State Space Duality*, ICML 2024. The scalar decay per head, computed from the input, used by the gate of v2.1.
+
 * Schlag, Irie & Schmidhuber, *Linear Transformers Are Secretly Fast Weight Programmers*, ICML 2021. The delta rule in linear attention, DeltaNet.
 
 * Yang, Wang, Zhang, Shen & Kim, *Parallelizing Linear Transformers with the Delta Rule over Sequence Length*, NeurIPS 2024. The chunked training in the WY representation.
