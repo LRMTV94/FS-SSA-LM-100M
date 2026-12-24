@@ -67,9 +67,9 @@ CHUNK_SIZE = 64          # chunk size for Chunkwise WY in "ssa" (Gated Delta)
 
 MAX_ITERS     = 10000    # target iterations
 EVAL_INTERVAL = 250      # validation every 250 steps
-EVAL_ITERS    = 80       # batches per evaluation: 80 x 8 = 640 sequences
+EVAL_ITERS    = 80       # batches per evaluation: 80 x 4 = 320 sequences
 MICRO_BATCH   = 4        # sequences per GPU forward
-GRAD_ACCUM    = 16        # effective batch 64 sequences, 65,536 tokens per step
+GRAD_ACCUM    = 16       # effective batch 64 sequences, 65,536 tokens per step
 LR            = 1.0e-3   # peak learning rate
 WARMUP        = 500      # linear warmup steps, 5% of 10k
 MIN_LR        = 1.0e-4   # cosine floor, 10% of LR
