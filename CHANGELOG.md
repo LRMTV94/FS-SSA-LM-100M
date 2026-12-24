@@ -4,9 +4,13 @@ This changelog contains the most important changes in this project. Versions fol
 
 ## Next
 
+* The ablations of v3.0, at 2,500 steps on the schedule of the full run: `K=3` at every site and weight decay on every parameter, on the seed of the full run, and seeds 0 and 2, to set the gain against those of v2.3. The next runs of v3.0 evaluate 640 sequences.
+
+* The recurrent form of v3.0 verified on its trained checkpoint, and v3.0 at about 200M parameters if the ablations hold.
+
 * The v2.0 hybrid and v2.1 on the same benchmarks; the hybrid needs the classes of v2.0.0.
 
-* The spikes of the trained model counted at every code and at the head, to turn the additions of one token into an energy estimate.
+* The spikes of the trained model counted at every code and at the head, for v2.3 and the two runs of v3.0, to turn the additions of one token into an energy estimate.
 
 * The v2.0 hybrid trained with the scheduled surrogate, to measure what spiking the inputs still costs with the same backward pass.
 
@@ -15,6 +19,36 @@ This changelog contains the most important changes in this project. Versions fol
 * Decay as a shift: values of `γ` rounded to `1 - 2^-n`, so that the decay of the state becomes a shift. A model with this decay needs a new training run.
 
 * Spiking RMSNorm in the model: the reciprocal square root as a product of factors `1 + 2^-k`, each chosen by a K=2 FS neuron, so far tested as a standalone module.
+
+## v3.0.0: gated delta rule and K per site, a first attempt (2026-12-24)
+
+A first attempt at a new attention: the state is written with a gated delta rule, and every code has its own number of timesteps. One seed, four changes at once, and the ablations that would attribute the gain still to run: the numbers will be refined when the compute is available. The scripts, the results and the published weights of the earlier versions are unchanged.
+
+### Added
+
+* **`v3.0.0/model.py`, the gated delta rule and K per site.** `ChunkDeltaSpikingSelfAttention` replaces the decay-weighted row normalisation: the state of each head decays by the data-dependent gate, then the key writes the error of the value it reads, at the rate `beta / |k|^2`, with `beta` per token and head read from the spikes of the input of `W_qkv`. Training runs in chunks of 64 tokens in the WY representation; the checks of the script find it equal to the recurrence and to `step()` in float64 within 1e-11, causal on a length that is not a multiple of the chunk, and with finite gradients through the triangular solve. `K_BALANCED` sets the timesteps per site: 3 at the input of `W_qkv`, 4 on `q`, `k` and `v`, 3 at the output of the attention, 3 at the input and at the activation of the MLP, 4 at the head. The surrogate half-width is set per rung, `c * max(T_i, h_i)`, and the weight decay of 0.15 applies to the matrices and to the decay gate, not to the FS ladders, the RMSNorms and the biases. 94,986,720 parameters. Best validation loss **3.5444** at step 9,500, perplexity **34.62**; at equal steps v3.0 is behind the dense control by 0.145, 0.104 and 0.116 nats over steps 1,500 to 3,000, 4,000 to 6,000 and 8,000 to 10,000, against 0.204, 0.175 and 0.189 for v2.3. History in `v3.0.0/results/history`, checkpoint on Hugging Face as `v3.0.0/model.pt`.
+
+* **A variant with `K=2` at the MLP activation**, `bal3443-324` in its name: 94,876,128 parameters, best validation loss 3.5497 at step 9,750, perplexity 34.80, -0.004 ± 0.005 nats from v3.0 over the 37 evaluations from step 1,000. The same loss with `K` weighted by the matrix products at 3.10 instead of 3.33, against 3.00 for v2.3. History in `v3.0.0/results/history`.
+
+* **`v3.0.0/zero_shot.py`**, the `zero_shot.py` of v2.4.0 with v3.0 as a fourth model; the log-likelihoods of the other three are those of v2.4.0 on every question. With `acc_norm`, on ARC-Easy, PIQA and HellaSwag, v3.0 reaches 39.60, 57.83 and 27.48 (mean 41.64). The dense control is ahead by 0.56 ± 0.77 points on the mean, no longer resolved, against 1.38 ± 0.81 for v2.3, and its margin on HellaSwag halves, from 1.00 to 0.50 nats per question. Results in `v3.0.0/results/zero_shot`.
+
+* **`v3.0.0/generate.py`**, generation and probe margins against v2.3 and v2.2. In single completions v3.0 behaves as they do; its margins agree on both minimal pairs, and in the binding prompt it prefers `volcanoes` in all four orderings. Output in `v3.0.0/results/generate`.
+
+* `v3.0.0/diagnostic.py`: the diagnostic of v2.4.0 for the two runs of v3.0, set against the dense control, v2.2 and v2.3. It prints the runs at equal steps and over three windows, and writes two figures to `v3.0.0/figures`: the validation loss of every run and the difference from the dense control above the learning rate.
+
+### Changed
+
+* The README gains a section on v3.0.0, its rows in the tables of the results, of the runs and of the operations of one token, and a v3.0 column in the probes; the trajectory and the roadmap record the scaling to about 200M parameters of [FS2-SSA-LM-200M](https://github.com/LRMTV94/FS2-SSA-LM-200M). The figure of the key results is the validation loss of `v3.0.0/figures`; the one of v2.4.0 moves to the section on the dense control. The README of v2.4.0 is kept in `docs/v2.4.md`, unchanged apart from its relative links.
+
+### Known limits
+
+* One seed, and four changes at once: the gated delta rule, `K` per site, the surrogate per rung and the groups of weight decay.
+
+* The dense control was trained with weight decay on every parameter, v3.0 without it on the FS ladders, the RMSNorms and the biases: the recipe is not the same.
+
+* The evaluations of the two runs average 320 sequences, 80 batches of 4, against 640 for the other runs, so one evaluation scatters by about 0.020 nats against 0.010 and the best is optimistic: the means over the windows are the measure.
+
+* The spikes of the trained model are not counted, and the recurrent form is verified on random weights, not yet on the trained checkpoint.
 
 ## FS2-SSA-LM-200M v1.0.0: scaling to about 200M parameters (2026-12-09)
 
