@@ -8,7 +8,7 @@
 
 In this architecture the continuous Softmax is discarded entirely: up to v2.4 in favour of a causally masked, decay-weighted row normalisation, since v3.0 in favour of a gated delta rule, a state that each key corrects with the error of the value it reads.
 
-Few-spike (FS) neurons code values as signed discrete spikes in **$K=2$ or $K=3$ timesteps**, and since v3.0 in a number of timesteps chosen for each site, from 2 to 4. Since v2.1 they feed every matrix product of the blocks: the four projections (QKV, the output projection, the two MLP layers) and the two products of the attention.
+Few-spike (FS) neurons code values as signed discrete spikes in **${K=2}$ or ${K=3}$ timesteps**, and since v3.0 in a number of timesteps chosen for each site, from 2 to 4. Since v2.1 they feed every matrix product of the blocks: the four projections (QKV, the output projection, the two MLP layers) and the two products of the attention.
 
 Since v2.3 they feed the output head as well, so every dense floating-point multiply-accumulate (MAC) of the model becomes a sparse synaptic addition (AC). The multiplications left in floating point are elementwise, under 1% of the operations of the matrix products.
 
@@ -35,7 +35,7 @@ This repository is the natural evolution of [FS-SSA](https://github.com/LRMTV94/
 
 5. **Part 5, Spiking residual highway (v2.1.0):** the inputs of QKV, of the output projection and of the first MLP layer are coded into spikes too, and the fixed decay of each head becomes a decay computed token by token from those spikes. Its README is in [docs/v2.1.md](docs/v2.1.md).
 
-6. **Part 6, Scheduled surrogate (v2.2.0):** the same $K=3$ model, trained with a surrogate gradient sized to the threshold of each neuron, which narrows as the learning rate decays. The forward pass does not change, and the model reaches the validation loss of the v2.0 hybrid. Its README is in [docs/v2.2.md](docs/v2.2.md).
+6. **Part 6, Scheduled surrogate (v2.2.0):** the same ${K=3}$ model, trained with a surrogate gradient sized to the threshold of each neuron, which narrows as the learning rate decays. The forward pass does not change, and the model reaches the validation loss of the v2.0 hybrid. Its README is in [docs/v2.2.md](docs/v2.2.md).
 
 7. **Part 7, Spiking output head (v2.3.0):** the input of the output head is coded into spikes as well, so every matrix product of the model has a spike operand. It costs 0.025 nats against v2.2, from the first thousand steps to the end of training and on three seeds, with no change in fluency. Its README is in [docs/v2.3.md](docs/v2.3.md).
 
@@ -74,11 +74,11 @@ This repository is the natural evolution of [FS-SSA](https://github.com/LRMTV94/
 
 4. **On the benchmarks the order of the loss holds, by about one point.** Zero-shot, with the accuracy normalised by the length of the answer, the dense control is ahead of v2.2, and v2.2 of v2.3, on ARC-Easy, PIQA and HellaSwag: **42.20**, **41.53** and **40.83** on the mean of the three.
 
-   Paired question by question, the gap between the dense control and v2.3 is resolved on the mean, $+1.38 \pm 0.81$ points, and the log-likelihood margins of the answers put the dense control ahead of both on ARC-Easy and HellaSwag. Details under [Zero-shot benchmarks](#zero-shot-benchmarks).
+   Paired question by question, the gap between the dense control and v2.3 is resolved on the mean, ${+1.38 \pm 0.81}$ points, and the log-likelihood margins of the answers put the dense control ahead of both on ARC-Easy and HellaSwag. Details under [Zero-shot benchmarks](#zero-shot-benchmarks).
 
-5. **Spikes on the projection inputs, and what v2.1 recovers.** Coding the inputs of QKV, of the output projection and of the first MLP layer into spikes costs 0.131 nats with the fixed ladder of the hybrid. A decay computed from the spikes and a third timestep recover 74% of that cost: v2.1 at $K=3$ reaches 38.75. Details in [docs/v2.1.md](docs/v2.1.md).
+5. **Spikes on the projection inputs, and what v2.1 recovers.** Coding the inputs of QKV, of the output projection and of the first MLP layer into spikes costs 0.131 nats with the fixed ladder of the hybrid. A decay computed from the spikes and a third timestep recover 74% of that cost: v2.1 at ${K=3}$ reaches 38.75. Details in [docs/v2.1.md](docs/v2.1.md).
 
-6. **A surrogate sized to each threshold reaches the hybrid.** v2.2 trains the model of v2.1 from the same initial weights, on the same batches, with a surrogate gradient whose half-width is proportional to the threshold of each neuron and narrows from $1.5\,s$ to $1.0\,s$ with the learning rate. It reaches 37.13, level with the hybrid; the hybrid was trained with the old surrogate, so this does not show that spiking the inputs comes for free. Details in [docs/v2.2.md](docs/v2.2.md).
+6. **A surrogate sized to each threshold reaches the hybrid.** v2.2 trains the model of v2.1 from the same initial weights, on the same batches, with a surrogate gradient whose half-width is proportional to the threshold of each neuron and narrows from ${1.5\,s}$ to ${1.0\,s}$ with the learning rate. It reaches 37.13, level with the hybrid; the hybrid was trained with the old surrogate, so this does not show that spiking the inputs comes for free. Details in [docs/v2.2.md](docs/v2.2.md).
 
 7. **The spiking head costs 0.025 nats, at every step and on three seeds.** v2.3 codes the input of the output head into spikes, so the last dense layer, 28.95 million MACs per token, becomes additions.
 
@@ -102,17 +102,17 @@ v3.0.0 is a first attempt: one seed, four changes at once, and the ablations tha
 
 | | v2.3 | v3.0 |
 | :--- | :--- | :--- |
-| state of the attention | decay-weighted sum of $k_t^\top v_t$, divided by the accumulated weight $Z_t$ | gated delta rule: the state decays by $\gamma_t$, then $k_t$ writes the error of the value it reads, $v_t - k_t^\top \gamma_t S_{t-1}$, at the rate $\eta_t = \beta_t / \lVert k_t \rVert^2$ |
-| rate of the write | none | $\beta_t \in (0, 1)$ per token and head, read from the spikes of the input of $W_{qkv}$, as the decay gate |
+| state of the attention | decay-weighted sum of ${k_t^\top v_t}$, divided by the accumulated weight $Z_t$ | gated delta rule: the state decays by $\gamma_t$, then $k_t$ writes the error of the value it reads, ${v_t - k_t^\top \gamma_t S_{t-1}}$, at the rate ${\eta_t = \beta_t / \lVert k_t \rVert^2}$ |
+| rate of the write | none | ${\beta_t \in (0, 1)}$ per token and head, read from the spikes of the input of $W_{qkv}$, as the decay gate |
 | training form | parallel, with the masked decay matrix | chunks of 64 tokens in the WY representation, equal to the recurrence and to `step()` in float64 within $10^{-11}$ |
 | timesteps $K$ | 3 at every code | per site: 3 at the input of $W_{qkv}$, 4 on $q$, $k$ and $v$, 3 at the output of the attention, 3 at the input and at the activation of the MLP, 4 at the head |
-| surrogate | half-width proportional to the threshold, narrowing with the learning rate | the same, per rung: $c \cdot \max(T_i, h_i)$ |
+| surrogate | half-width proportional to the threshold, narrowing with the learning rate | the same, per rung: ${c \cdot \max(T_i, h_i)}$ |
 | weight decay | 0.15 on every parameter | 0.15 on the matrices and on the decay gate; none on the FS ladders, the RMSNorms and the biases |
 | parameters | 94,761,936 | 94,986,720 |
 
 </div>
 
-The delta rule is that of DeltaNet (Schlag et al., 2021), with the gate of Gated DeltaNet (Yang et al., 2025) and the chunked training of Yang et al. (2024). In the recurrent form every matrix product still has a spike operand: $k_t^\top S$, the outer product of $k_t$ with the error and $q_t S_t$.
+The delta rule is that of DeltaNet (Schlag et al., 2021), with the gate of Gated DeltaNet (Yang et al., 2025) and the chunked training of Yang et al. (2024). In the recurrent form every matrix product still has a spike operand: ${k_t^\top S}$, the outer product of $k_t$ with the error and ${q_t S_t}$.
 
 ### Validation loss
 
@@ -137,7 +137,7 @@ Its best, 3.5444 at step 9,500 (perplexity 34.62), is 0.089 nats from the dense 
 
 ### K per site
 
-The variant with $K=2$ at the MLP activation, `bal3443-324` in its name, differs from v3.0 by -0.004 ± 0.005 nats over the 37 evaluations from step 1,000, inside the noise. Weighted by the matrix products each site feeds, it brings $K$ back close to that of v2.3:
+The variant with ${K=2}$ at the MLP activation, `bal3443-324` in its name, differs from v3.0 by -0.004 ± 0.005 nats over the 37 evaluations from step 1,000, inside the noise. Weighted by the matrix products each site feeds, it brings $K$ back close to that of v2.3:
 
 <div align="center">
 
@@ -153,7 +153,7 @@ The variant with $K=2$ at the MLP activation, `bal3443-324` in its name, differs
 
 </div>
 
-In the delta rule $v$ enters no product, only the error $v_t - \hat v_t$: its fourth timestep costs precision, not additions. The weighted $K$ bounds the spikes of one value; the additions actually performed depend on the spikes of the trained model, which are not counted yet.
+In the delta rule $v$ enters no product, only the error ${v_t - \hat v_t}$: its fourth timestep costs precision, not additions. The weighted $K$ bounds the spikes of one value; the additions actually performed depend on the spikes of the trained model, which are not counted yet.
 
 ### Zero-shot benchmarks
 
@@ -258,21 +258,21 @@ Every choice is scored by its log-likelihood after the question, one sequence pe
 
 </div>
 
-The 95% intervals of a single accuracy are about $\pm 2.0$ points on ARC-Easy, $\pm 2.3$ on PIQA and $\pm 0.9$ on HellaSwag. Since every model answers the same questions, the pairs are compared question by question:
+The 95% intervals of a single accuracy are about ${\pm 2.0}$ points on ARC-Easy, ${\pm 2.3}$ on PIQA and ${\pm 0.9}$ on HellaSwag. Since every model answers the same questions, the pairs are compared question by question:
 
 <div align="center">
 
 | paired, acc_norm in points | ARC-Easy | PIQA | HellaSwag | mean of the three |
 | :--- | :---: | :---: | :---: | :---: |
-| dense control minus v2.2 | $+0.46 \pm 1.56$ | $+0.98 \pm 1.75$ | $+0.59 \pm 0.59$ | $+0.68 \pm 0.80$ |
-| dense control minus v2.3 | $\mathbf{+1.68 \pm 1.58}$ | $+1.47 \pm 1.74$ | $\mathbf{+0.98 \pm 0.60}$ | $\mathbf{+1.38 \pm 0.81}$ |
-| v2.2 minus v2.3 | $+1.22 \pm 1.55$ | $+0.49 \pm 1.71$ | $+0.39 \pm 0.56$ | $+0.70 \pm 0.79$ |
+| dense control minus v2.2 | ${+0.46 \pm 1.56}$ | ${+0.98 \pm 1.75}$ | ${+0.59 \pm 0.59}$ | ${+0.68 \pm 0.80}$ |
+| dense control minus v2.3 | ${\mathbf{+1.68 \pm 1.58}}$ | ${+1.47 \pm 1.74}$ | ${\mathbf{+0.98 \pm 0.60}}$ | ${\mathbf{+1.38 \pm 0.81}}$ |
+| v2.2 minus v2.3 | ${+1.22 \pm 1.55}$ | ${+0.49 \pm 1.71}$ | ${+0.39 \pm 0.56}$ | ${+0.70 \pm 0.79}$ |
 
 | paired, margin in nats | ARC-Easy | PIQA | HellaSwag |
 | :--- | :---: | :---: | :---: |
-| dense control minus v2.2 | $\mathbf{+0.112 \pm 0.092}$ | $+0.058 \pm 0.161$ | $\mathbf{+0.932 \pm 0.143}$ |
-| dense control minus v2.3 | $\mathbf{+0.203 \pm 0.095}$ | $+0.105 \pm 0.179$ | $\mathbf{+1.003 \pm 0.144}$ |
-| v2.2 minus v2.3 | $+0.091 \pm 0.092$ | $+0.047 \pm 0.177$ | $+0.072 \pm 0.119$ |
+| dense control minus v2.2 | ${\mathbf{+0.112 \pm 0.092}}$ | ${+0.058 \pm 0.161}$ | ${\mathbf{+0.932 \pm 0.143}}$ |
+| dense control minus v2.3 | ${\mathbf{+0.203 \pm 0.095}}$ | ${+0.105 \pm 0.179}$ | ${\mathbf{+1.003 \pm 0.144}}$ |
+| v2.2 minus v2.3 | ${+0.091 \pm 0.092}$ | ${+0.047 \pm 0.177}$ | ${+0.072 \pm 0.119}$ |
 
 </div>
 
@@ -288,19 +288,19 @@ At this scale the 0.16 to 0.18 nats of the spikes are worth about one point of a
 
 ## The spiking output head
 
-In v2.2 the final RMSNorm reached the output head as floats, and the head, $W_{head}$ tied to the embedding, cost $576 \times 50{,}257 = 28.95$ million MACs per token: 31% of the multiply-accumulates of the projections and the head together, the largest floating-point cost left. v2.3 codes the RMSNorm into signed spikes before the head, as every other read:
+In v2.2 the final RMSNorm reached the output head as floats, and the head, $W_{head}$ tied to the embedding, cost ${576 \times 50{,}257 = 28.95}$ million MACs per token: 31% of the multiply-accumulates of the projections and the head together, the largest floating-point cost left. v2.3 codes the RMSNorm into signed spikes before the head, as every other read:
 
 <div align="center">
 
 | output head | v2.2 | v2.3 |
 | :--- | :--- | :--- |
-| input of $W_{head}$ | final RMSNorm, floats | `fs_head`: signed FS code of the final RMSNorm, $K=3$ |
+| input of $W_{head}$ | final RMSNorm, floats | `fs_head`: signed FS code of the final RMSNorm, ${K=3}$ |
 | cost per token | 28.95 million MACs | additions of columns of $W_{head}$, one per spike |
 | parameters | 94,750,992 | 94,761,936: 10,944 more, the thresholds, resets and readouts of the two codes and the gain, 19 per channel |
 
 </div>
 
-`fs_head` has the threshold scale of the reads, $s = 0.75\,\sigma$, learns its thresholds per channel and keeps the gain $\alpha$ of the other signed pairs. It is built after the initialisation with the random state put back, so every other weight and every batch are those of the v2.2 run: their difference at equal steps is the cost of the spiking head.
+`fs_head` has the threshold scale of the reads, ${s = 0.75\,\sigma}$, learns its thresholds per channel and keeps the gain $\alpha$ of the other signed pairs. It is built after the initialisation with the random state put back, so every other weight and every batch are those of the v2.2 run: their difference at equal steps is the cost of the spiking head.
 
 <p align="center">
   <img src="v2.3.0/figures/difference.png" alt="Perplexity of v2.3 minus v2.2 at equal steps, one point per evaluation, above the surrogate half-width both runs were trained with" width="90%">
@@ -316,19 +316,19 @@ On the published checkpoint the recurrent form gives the logits of the parallel 
 
 **Few-spike neurons.** Each FS neuron (Stöckl & Maass, 2021) encodes a value in $K$ timesteps: at each step it fires if its membrane potential exceeds a threshold, subtracts a reset and adds a readout to its output. Thresholds, resets and readouts are learnable per channel. Training goes through a triangular surrogate gradient, which since v2.2 is sized to the threshold of each neuron and narrows during training.
 
-**Signed spikes restore suppression.** With non-negative Q and K every causal logit is $\ge 0$, so a token can be weighted less but never suppressed. Signed ON/OFF pairs on Q and K restore inhibition without reintroducing dense MACs: **$-11.71$ perplexity** in v1 ($70.82 \to 59.11$). The reads of v2.1, and the read of the output head in v2.3, are signed pairs as well.
+**Signed spikes restore suppression.** With non-negative Q and K every causal logit is ${\ge 0}$, so a token can be weighted less but never suppressed. Signed ON/OFF pairs on Q and K restore inhibition without reintroducing dense MACs: **${-11.71}$ perplexity** in v1 (${70.82 \to 59.11}$). The reads of v2.1, and the read of the output head in v2.3, are signed pairs as well.
 
 **RMSNorm instead of BatchNorm.** `BatchNorm1d` over `(B, C, T)` pools statistics over time, so in a causal model position $t$ would see future tokens. RMSNorm normalises over channels only.
 
 **Causal row normalisation (up to v2.4).** Without a Softmax the attention rows do not sum to 1, so each row is divided by the accumulated weight of the keys it attends to: the row sum of the decay matrix, which in v2.1 changes with the tokens.
 
-**Gated delta rule (v3.0).** The state of each head decays by $\gamma_t$, then the key $k_t$ reads the value the state holds for it, $\hat v_t = k_t^\top \gamma_t S_{t-1}$, and writes the error $v_t - \hat v_t$ at the rate $\eta_t = \beta_t / \lVert k_t \rVert^2$, with $\beta_t$ read from the spikes of the input of $W_{qkv}$. A key corrects what the state holds for it instead of only adding to it, so no normaliser is needed.
+**Gated delta rule (v3.0).** The state of each head decays by $\gamma_t$, then the key $k_t$ reads the value the state holds for it, ${\hat v_t = k_t^\top \gamma_t S_{t-1}}$, and writes the error ${v_t - \hat v_t}$ at the rate ${\eta_t = \beta_t / \lVert k_t \rVert^2}$, with $\beta_t$ read from the spikes of the input of $W_{qkv}$. A key corrects what the state holds for it instead of only adding to it, so no normaliser is needed.
 
 Training runs in chunks of 64 tokens in the WY representation, which `v3.0.0/model.py` checks against the recurrence in float64.
 
 **Timesteps per site (v3.0).** Every code has its own $K$: 4 on $q$, $k$ and $v$ and at the head, 3 at the other reads and at the MLP activation, or 2 there in the variant of v3.0.
 
-**Per-head decay ladder.** Nine values of $\gamma$, geometrically spaced so that the effective windows $1/(1-\gamma)$ run from 8 to 1024 tokens: the whole decay of the fixed runs, the starting point of the gates in the data-dependent ones.
+**Per-head decay ladder.** Nine values of $\gamma$, geometrically spaced so that the effective windows ${1/(1-\gamma)}$ run from 8 to 1024 tokens: the whole decay of the fixed runs, the starting point of the gates in the data-dependent ones.
 
 <div align="center">
 
@@ -339,11 +339,11 @@ Training runs in chunks of 64 tokens in the WY representation, which `v3.0.0/mod
 
 </div>
 
-**Channel gains.** A learnable gain $\alpha_c$ per channel on every signed pair, initialised uniformly in $(0.1, 1)$, restores heterogeneity between channels: **$-4.64$ perplexity** in v1 ($50.50 \to 45.86$).
+**Channel gains.** A learnable gain $\alpha_c$ per channel on every signed pair, initialised uniformly in ${(0.1, 1)}$, restores heterogeneity between channels: **${-4.64}$ perplexity** in v1 (${50.50 \to 45.86}$).
 
-**Where spikes replace multiplications.** Every matrix product has a spike operand: the four projections of each block, the gate and, since v2.3, the output head (real weights with spikes), $q k^\top$ (spikes with spikes) and the attention weights with $v$ (reals with spikes).
+**Where spikes replace multiplications.** Every matrix product has a spike operand: the four projections of each block, the gate and, since v2.3, the output head (real weights with spikes), ${q k^\top}$ (spikes with spikes) and the attention weights with $v$ (reals with spikes).
 
-Floating point remains in the residual additions, the RMSNorms, the channel gains, the decay and the normalisation of the state ($\gamma_t S$, $1/Z_t$) and the softplus and exponential of the gate (9 per token and block), counted in [Spikes and floating point, per token](#spikes-and-floating-point-per-token). In v3.0 the normaliser is gone, and the rate of the write adds $\lVert k_t \rVert^2$ and $\eta_t$ times the error.
+Floating point remains in the residual additions, the RMSNorms, the channel gains, the decay and the normalisation of the state (${\gamma_t S}$, ${1/Z_t}$) and the softplus and exponential of the gate (9 per token and block), counted in [Spikes and floating point, per token](#spikes-and-floating-point-per-token). In v3.0 the normaliser is gone, and the rate of the write adds ${\lVert k_t \rVert^2}$ and $\eta_t$ times the error.
 
 ---
 
@@ -351,7 +351,7 @@ Floating point remains in the residual additions, the RMSNorms, the channel gain
 
 Spikes do not remove floating point: the weights stay real numbers. They remove multiplications. When the input of a matrix product is a spike, the product of a weight and its input becomes the addition of the weight, a synaptic addition (AC) instead of a multiply-accumulate (MAC).
 
-The tables count the operations of one generated token in the recurrent form ($d = 576$, 16 blocks, 9 heads of 64, $K = 3$), each matrix product as a dense model computes it, one operation per weight and input.
+The tables count the operations of one generated token in the recurrent form (${d = 576}$, 16 blocks, 9 heads of 64, ${K = 3}$), each matrix product as a dense model computes it, one operation per weight and input.
 
 <div align="center">
 
@@ -364,9 +364,9 @@ The tables count the operations of one generated token in the recurrent form ($d
 
 </div>
 
-The matrix products are the four projections of each block (63,700,992), the decay gates (82,944), the two products of the attention state, $k_t^\top v_t$ and $q_t S_t$ (1,179,648), and the output head (28,948,032). In v2.3 every one of them has a spike operand.
+The matrix products are the four projections of each block (63,700,992), the decay gates (82,944), the two products of the attention state, ${k_t^\top v_t}$ and ${q_t S_t}$ (1,179,648), and the output head (28,948,032). In v2.3 every one of them has a spike operand.
 
-In v3.0 the delta rule adds a third product of the state per head, $k_t^\top S$ (589,824 per token), and the gate of the write reads the same spikes as the decay gate (82,944); the normaliser $Z_t$ is gone, and the rate of the write costs two multiplications per element of the key, $\lVert k_t \rVert^2$ and $\eta_t$ times the error (18,432).
+In v3.0 the delta rule adds a third product of the state per head, ${k_t^\top S}$ (589,824 per token), and the gate of the write reads the same spikes as the decay gate (82,944); the normaliser $Z_t$ is gone, and the rate of the write costs two multiplications per element of the key, ${\lVert k_t \rVert^2}$ and $\eta_t$ times the error (18,432).
 
 What floating point keeps in v2.3:
 
@@ -374,11 +374,11 @@ What floating point keeps in v2.3:
 
 | floating point left in v2.3 | where | per token |
 | :--- | :--- | :---: |
-| decay of the state, $\gamma_t S$ and $\gamma_t Z$ | every head of every block | 589,968 multiplications |
-| RMSNorm, squares and scaling by $1/\text{rms}$ | 97 norms of 576 channels | 111,744 multiplications |
+| decay of the state, ${\gamma_t S}$ and ${\gamma_t Z}$ | every head of every block | 589,968 multiplications |
+| RMSNorm, squares and scaling by ${1/\text{rms}}$ | 97 norms of 576 channels | 111,744 multiplications |
 | RMSNorm weights | the same 97 norms; they can be folded into the thresholds of the code that follows | 55,872 multiplications |
 | channel gains $\alpha$ | 81 signed pairs; they can be folded into the weights that follow | 46,656 multiplications |
-| normaliser of the state, $\text{scale}/Z_t$ | every output of the attention | 9,216 multiplications |
+| normaliser of the state, ${\text{scale}/Z_t}$ | every output of the attention | 9,216 multiplications |
 | reciprocal square roots, softplus, exponentials, divisions | norms, gates, normalisers | 529 functions |
 | FS neurons: compare with a threshold, then add or subtract a step | every coded value, 3 timesteps | 418,176 additions |
 | residual connections, biases, ON minus OFF | every block | about 149,000 additions |
@@ -387,7 +387,7 @@ What floating point keeps in v2.3:
 
 Almost three quarters of the multiplications left are the decay of the state, which the decay as a shift of the [roadmap](#roadmap) would turn into shifts and subtractions; a fifth are the RMSNorms, the target of the spiking RMSNorm. Without the gains and the norm weights, which are constants, the multiplications are 0.76% of the operations of the matrix products.
 
-The additions are counted as the operations they replace. The additions actually performed are that count times the spikes of each input: on a unit Gaussian input a signed code at $K=3$ fires 1.51 spikes per value and the MLP neuron 0.61 ([Three timesteps, K = 3](docs/v2.1.md#three-timesteps-k--3)), which would make about 121 million additions where a dense model computes 92.7 million multiply-accumulates in the projections, the gates and the head.
+The additions are counted as the operations they replace. The additions actually performed are that count times the spikes of each input: on a unit Gaussian input a signed code at ${K=3}$ fires 1.51 spikes per value and the MLP neuron 0.61 ([Three timesteps, K = 3](docs/v2.1.md#three-timesteps-k--3)), which would make about 121 million additions where a dense model computes 92.7 million multiply-accumulates in the projections, the gates and the head.
 
 An addition costs less than a multiply-accumulate, so the saving depends on that ratio and on the spikes of the trained model, which are not counted yet.
 
@@ -402,17 +402,17 @@ An addition costs less than a multiply-accumulate, so the saving depends on that
 | Dense, Softmax + GELU, 10,000 steps | `softmax + gelu 10k`, in `v2.4.0/results/history` | 93,340,800 | 9500 | 3.4554 | 31.67 | *ref* | *ref* |
 | Dense, Softmax + GELU, 7,500 steps | `softmax + gelu`, in `v2.0.0/results/history` | 93,340,800 | 7500 | 3.5399 | 34.46 | +0.0845 | +2.79 |
 | Hybrid, v1 and v2.0 | `ssa K=2 +/- L + alpha_app + gamma_var`, in `v2.0.0/results/history` | 93,884,544 | 9750 | 3.6228 | 37.44 | +0.1674 | +5.77 |
-| v2.1, fixed ladder, $K=2$ | `ssa K=2 +/- L g var alpha app` | 94,253,184 | 9750 | 3.7542 | 42.70 | +0.2988 | +11.03 |
-| v2.1, data-dependent decay, $K=2$ | `ssa K=2 +/- L g var alpha app data decay` | 94,336,272 | 10000 | 3.6991 | 40.41 | +0.2437 | +8.74 |
-| v2.1, data-dependent decay, $K=3$ | `ssa K=3 +/- L g var alpha app data decay` | 94,750,992 | 9500 | 3.6573 | 38.75 | +0.2018 | +7.08 |
-| v2.2, scheduled surrogate, $K=3$ | `ssa K=3 +/- L g var alpha app data decay width sched`, in `v2.2.0/results/history` | 94,750,992 | 10000 | 3.6145 | 37.13 | +0.1591 | +5.46 |
-| v2.3, spiking output head, $K=3$ | `ssa K=3 +/- L g var alpha app data decay width sched spike head`, in `v2.3.0/results/history` | 94,761,936 | 10000 | 3.6395 | 38.07 | +0.1841 | +6.40 |
+| v2.1, fixed ladder, ${K=2}$ | `ssa K=2 +/- L g var alpha app` | 94,253,184 | 9750 | 3.7542 | 42.70 | +0.2988 | +11.03 |
+| v2.1, data-dependent decay, ${K=2}$ | `ssa K=2 +/- L g var alpha app data decay` | 94,336,272 | 10000 | 3.6991 | 40.41 | +0.2437 | +8.74 |
+| v2.1, data-dependent decay, ${K=3}$ | `ssa K=3 +/- L g var alpha app data decay` | 94,750,992 | 9500 | 3.6573 | 38.75 | +0.2018 | +7.08 |
+| v2.2, scheduled surrogate, ${K=3}$ | `ssa K=3 +/- L g var alpha app data decay width sched`, in `v2.2.0/results/history` | 94,750,992 | 10000 | 3.6145 | 37.13 | +0.1591 | +5.46 |
+| v2.3, spiking output head, ${K=3}$ | `ssa K=3 +/- L g var alpha app data decay width sched spike head`, in `v2.3.0/results/history` | 94,761,936 | 10000 | 3.6395 | 38.07 | +0.1841 | +6.40 |
 | **v3.0, gated delta rule, K per site** | `ssa chunk bal3443-334 +/- L g var alpha data decay width sched spike head`, in `v3.0.0/results/history` | 94,986,720 | 9500 | **3.5444** | **34.62** | **+0.0890** | **+2.95** |
-| v3.0, $K=2$ at the MLP activation | `ssa chunk bal3443-324 +/- L g var alpha data decay width sched spike head`, in `v3.0.0/results/history` | 94,876,128 | 9750 | 3.5497 | 34.80 | +0.0943 | +3.13 |
+| v3.0, ${K=2}$ at the MLP activation | `ssa chunk bal3443-324 +/- L g var alpha data decay width sched spike head`, in `v3.0.0/results/history` | 94,876,128 | 9750 | 3.5497 | 34.80 | +0.0943 | +3.13 |
 
 </div>
 
-All the v2.1 runs share one setting: 10,000 steps of 64 sequences of 1024 tokens, AdamW with $\beta = (0.9, 0.999)$ and weight decay 0.15, peak learning rate $10^{-3}$ after 500 warmup steps with a cosine down to $10^{-4}$, gradient clipping at 1.0, surrogate half-width 1.1, seed 1. The three runs are the three entries of `CONFIGS` in `v2.1.0/model.py`, under the names above.
+All the v2.1 runs share one setting: 10,000 steps of 64 sequences of 1024 tokens, AdamW with ${\beta = (0.9, 0.999)}$ and weight decay 0.15, peak learning rate $10^{-3}$ after 500 warmup steps with a cosine down to $10^{-4}$, gradient clipping at 1.0, surrogate half-width 1.1, seed 1. The three runs are the three entries of `CONFIGS` in `v2.1.0/model.py`, under the names above.
 
 The v2.2 run keeps that setting and replaces the fixed half-width 1.1 with the schedule of [What is new in v2.2](docs/v2.2.md#what-is-new-in-v22). It is the one entry of `CONFIGS` in `v2.2.0/model.py`.
 
@@ -420,7 +420,7 @@ The v2.3 run keeps the setting of v2.2 and codes the input of the output head in
 
 The dense control of v2.4.0 keeps the setting of v2.2 and v2.3, apart from what only a spiking model uses, the surrogate and its schedule. It is the one entry of `CONFIGS` in `v2.4.0/model.py`. The control of v1 ran on a schedule of 7,500 steps.
 
-The two runs of v3.0 keep the setting of v2.3 apart from the groups of weight decay and the surrogate per rung of [v3.0.0](#v300-gated-delta-rule-and-k-per-site-first-attempt); they ran with micro-batches of 4 sequences accumulated to 64 per step and evaluations of 320 sequences. The first is the one entry of `CONFIGS` in `v3.0.0/model.py`; the second is the same script with $K=2$ at the MLP activation.
+The two runs of v3.0 keep the setting of v2.3 apart from the groups of weight decay and the surrogate per rung of [v3.0.0](#v300-gated-delta-rule-and-k-per-site-first-attempt); they ran with micro-batches of 4 sequences accumulated to 64 per step and evaluations of 320 sequences. The first is the one entry of `CONFIGS` in `v3.0.0/model.py`; the second is the same script with ${K=2}$ at the MLP activation.
 
 The v1 ablation (sign, static decay, channel gains, per-head ladder), the convergence analysis and the qualitative probes are in [docs/v1.md](docs/v1.md).
 
@@ -500,13 +500,13 @@ The last argument of `FSGPT` chooses the decay: `True` for the data-dependent on
 
 The dense control loads into the same classes as `FSGPT("softmax", "gelu", 2, False, False, QK_SCALE, MLP_SCALE, BLOCK, False, None, False)`. v3.0 loads into the classes of `v3.0.0/model.py` as `FSGPT("ssa", "fs", K_BALANCED, True, True, QK_SCALE, MLP_SCALE, BLOCK, True, gamma_ladder(N_HEADS, W_MIN, W_MAX), True)`.
 
-On [Hugging Face](https://huggingface.co/Matt-94/FS-SSA-LM-100M) the file `model.pt` (about 1.8 GB) is the v2.0 hybrid at perplexity 37.14, `v2.1.0/model.pt` is the $K=3$ checkpoint the v2.1.0 scripts read (`HF_FILE`), `v2.2.0/model.pt` is the checkpoint of v2.2, `v2.3.0/model.pt` the checkpoint of v2.3 and `Dense_Baseline/model.pt` the dense control of v2.4.0, the last three read by `v2.4.0/zero_shot.py`, and `v3.0.0/model.pt` is the checkpoint of v3.0, read with them by `v3.0.0/zero_shot.py`.
+On [Hugging Face](https://huggingface.co/Matt-94/FS-SSA-LM-100M) the file `model.pt` (about 1.8 GB) is the v2.0 hybrid at perplexity 37.14, `v2.1.0/model.pt` is the ${K=3}$ checkpoint the v2.1.0 scripts read (`HF_FILE`), `v2.2.0/model.pt` is the checkpoint of v2.2, `v2.3.0/model.pt` the checkpoint of v2.3 and `Dense_Baseline/model.pt` the dense control of v2.4.0, the last three read by `v2.4.0/zero_shot.py`, and `v3.0.0/model.pt` is the checkpoint of v3.0, read with them by `v3.0.0/zero_shot.py`.
 
 ---
 
 ## Roadmap
 
-**Done in v2.1:** spikes on the inputs of QKV, of the output projection and of the first MLP layer; the data-dependent decay; $K=3$; the recurrent form verified on the trained $K=3$ checkpoint.
+**Done in v2.1:** spikes on the inputs of QKV, of the output projection and of the first MLP layer; the data-dependent decay; ${K=3}$; the recurrent form verified on the trained ${K=3}$ checkpoint.
 
 **Done in v2.2:** a surrogate gradient sized to the threshold of each neuron, with unit area and a width that narrows with the learning rate; a paired fluency test; log-prob margins for the probes.
 
@@ -518,7 +518,7 @@ On [Hugging Face](https://huggingface.co/Matt-94/FS-SSA-LM-100M) the file `model
 
 **Done in v3.0.0, a first attempt:** the gated delta rule, $K$ per site, the surrogate per rung and the groups of weight decay, on one seed, with the zero-shot benchmarks and the probes.
 
-1. **The ablations of v3.0, at 2,500 steps.** $K=3$ at every site and weight decay on every parameter, on the seed of the full run, to attribute its gain; seeds 0 and 2, to set it against those of v2.3. The next runs of v3.0 evaluate 640 sequences.
+1. **The ablations of v3.0, at 2,500 steps.** ${K=3}$ at every site and weight decay on every parameter, on the seed of the full run, to attribute its gain; seeds 0 and 2, to set it against those of v2.3. The next runs of v3.0 evaluate 640 sequences.
 
 2. **Spikes counted on the trained model**, at every code and at the head, for v2.3 and the two runs of v3.0, to turn the additions of [Spikes and floating point, per token](#spikes-and-floating-point-per-token) into an energy estimate.
 
@@ -530,9 +530,9 @@ On [Hugging Face](https://huggingface.co/Matt-94/FS-SSA-LM-100M) the file `model
 
 6. **The two stages of the surrogate gain, apart.** From one checkpoint in the stable phase of a warmup, stable, decay schedule (Hägele et al., 2024), two cooldowns: one narrowing the surrogate, one keeping it fixed.
 
-7. **Decay as a shift.** Values of $\gamma$ rounded to $1 - 2^{-n}$, so that the decay of the state becomes a shift and a subtraction.
+7. **Decay as a shift.** Values of $\gamma$ rounded to ${1 - 2^{-n}}$, so that the decay of the state becomes a shift and a subtraction.
 
-8. **Spiking RMSNorm.** Built and tested as a standalone module: the reciprocal square root as a product of factors $1 + 2^{-k}$ chosen by $K=2$ FS neurons, largest error $2^{-9} = 0.195\%$ over 47 decades of input.
+8. **Spiking RMSNorm.** Built and tested as a standalone module: the reciprocal square root as a product of factors ${1 + 2^{-k}}$ chosen by ${K=2}$ FS neurons, largest error ${2^{-9} = 0.195\%}$ over 47 decades of input.
 
 9. **Extended iteration budgets**, 50,000 to 100,000 steps, to find where the descent still visible at 10k steps settles.
 
@@ -612,7 +612,7 @@ CHANGELOG.md                  what changed in each version
 
 Each version folder holds its scripts together with the histories and figures they produced.
 
-Checkpoints are not in the repository: the pretrained weights are on [Hugging Face](https://huggingface.co/Matt-94/FS-SSA-LM-100M), `model.pt` for v2.0, `v2.1.0/model.pt` for the $K=3$ model of v2.1, `v2.2.0/model.pt` for v2.2, `v2.3.0/model.pt` for v2.3, `Dense_Baseline/model.pt` for the dense control of v2.4.0 and `v3.0.0/model.pt` for v3.0.
+Checkpoints are not in the repository: the pretrained weights are on [Hugging Face](https://huggingface.co/Matt-94/FS-SSA-LM-100M), `model.pt` for v2.0, `v2.1.0/model.pt` for the ${K=3}$ model of v2.1, `v2.2.0/model.pt` for v2.2, `v2.3.0/model.pt` for v2.3, `Dense_Baseline/model.pt` for the dense control of v2.4.0 and `v3.0.0/model.pt` for v3.0.
 
 ---
 
