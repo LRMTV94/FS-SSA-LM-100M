@@ -532,7 +532,7 @@ On [Hugging Face](https://huggingface.co/Matt-94/FS-SSA-LM-100M) the file `model
 
 7. **Decay as a shift.** Values of $\gamma$ rounded to ${1 - 2^{-n}}$, so that the decay of the state becomes a shift and a subtraction.
 
-8. **Spiking RMSNorm.** Built and tested as a standalone module: the reciprocal square root as a product of factors ${1 + 2^{-k}}$ chosen by ${K=2}$ FS neurons, largest error ${2^{-9} = 0.195\%}$ over 47 decades of input.
+8. **Spiking RMSNorm.** Built and tested as a standalone module: the reciprocal square root as a product of factors ${1 + 2^{-k}}$ chosen by ${K=2}$ FS neurons, largest error ${2^{-9}}$ over 47 decades of input.
 
 9. **Extended iteration budgets**, 50,000 to 100,000 steps, to find where the descent still visible at 10k steps settles.
 
